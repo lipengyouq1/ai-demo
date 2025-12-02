@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI 模型竞技场 - 模拟演示</title>
+    
+    <!-- 引入 Tailwind CSS (样式) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- 引入 React 和 ReactDOM (核心库) -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    
+    <!-- 引入 Babel (让浏览器能运行 JSX) -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <style>
+        /* 自定义滚动条样式 */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1; 
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #d1d5db; 
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #9ca3af; 
+        }
+    </style>
+</head>
+<body class="bg-gray-100">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        // --- 图标组件 (SVG) ---
+        // 为了保持单文件，我们将图标直接内嵌，不依赖外部库
+        const Icons = {
+            Send: ({ size = 24, className = "" }) => (
+                <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
+            ),
+            RotateCcw: ({ size = 24, className = "" }) => (
+                <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path></svg>
+            ),
+            Copy: ({ size = 24, className = "" }) => (
+                <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+            ),
+            Check: ({ size = 24, className = "" }) => (
+                <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><polyline points="20 6 9 17 4 12"></polyline></svg>
+            ),
+            Settings: ({ size = 24, className = "" }) => (
+                <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+            ),
+            Sparkles: ({ size = 24, className = "" }) => (
+                <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"></path></svg>
+            ),
+            Zap: ({ size = 24, className = "" }) => (
+                <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
+            ),
+            BookOpen: ({ size = 24, className = "" }) => (
+                <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path></svg>
+            )
+        };
+
+        // --- 模拟后端逻辑 (Mock Backend) ---
+        const mockAIResponse = async (modelId, prompt) => {
+            return new Promise((resolve) => {
+                const delay = Math.random() * 2000 + 1000;
+                setTimeout(() => {
+                    let responseText = "";
+                    if (modelId === 'model-a') {
+                        responseText = `**[简洁模式]**\n\n针对你的问题："${prompt}"，回答如下：\n\n1. 核心观点明确。\n2. 直接切入主题。\n3. 效率至上。\n\n总结：这是一个快速生成的回答。`;
+                    } else if (modelId === 'model-b') {
+                        responseText = `**[深度分析模式]**\n\n关于 "${prompt}" 的探讨：\n\n首先，我们需要从底层逻辑来看。这不仅仅是表面现象，更涉及到了复杂的交互系统。\n\n* **第一层面**：基础定义。\n* **第二层面**：深层影响。\n\n综上所述，建议根据具体场景权衡利弊。`;
+                    } else if (modelId === 'model-c') {
+                        responseText = `✨ **[创意脑暴模式]** ✨\n\n哇！"${prompt}" 这个话题太有趣了！🎨\n\n如果不受限制，我们可以：\n\n🚀 **方案 X**：直接起飞！\n🌈 **方案 Y**：加点魔法？\n\n保持好奇心最重要！(眨眼)`;
+                    }
+                    resolve(responseText);
+                }, delay);
+            });
+        };
+
+        // --- 组件部分 ---
+        const ModelCard = ({ id, name, icon: Icon, color, prompt, loading, response, onCopy }) => {
+            const [copied, setCopied] = useState(false);
+
+            const handleCopy = () => {
+                onCopy(response);
+                setCopied(true);
+                setTimeout(() => setCopied(false), 2000);
+            };
+
+            return (
+                <div className={`flex flex-col h-full bg-white rounded-xl shadow-md border-t-4 ${color} transition-all duration-300 hover:shadow-lg`}>
+                    <div className="flex items-center justify-between p-4 border-b border-gray-100">
+                        <div className="flex items-center gap-2">
+                            <div className={`p-2 rounded-lg bg-gray-50 text-gray-700`}>
+                                <Icon size={18} />
+                            </div>
+                            <h3 className="font-bold text-gray-800">{name}</h3>
+                        </div>
+                        <div className="text-xs text-gray-400 font-mono">{loading ? '生成中...' : id.toUpperCase()}</div>
+                    </div>
+
+                    <div className="flex-1 p-4 overflow-y-auto min-h-[300px] max-h-[500px] bg-gray-50/50">
+                        {loading ? (
+                            <div className="flex flex-col items-center justify-center h-full space-y-3 animate-pulse">
+                                <div className="w-8 h-8 border-4 border-blue-500 border-t-transparent rounded-full animate-spin"></div>
+                                <p className="text-sm text-gray-400">正在思考...</p>
+                            </div>
+                        ) : response ? (
+                            <div className="prose prose-sm max-w-none text-gray-700 whitespace-pre-wrap leading-relaxed">
+                                {response}
+                            </div>
+                        ) : (
+                            <div className="flex items-center justify-center h-full text-gray-400 text-sm italic">
+                                等待提问...
+                            </div>
+                        )}
+                    </div>
+
+                    <div className="p-3 border-t border-gray-100 flex justify-end bg-white rounded-b-xl">
+                        <button
+                            onClick={handleCopy}
+                            disabled={!response || loading}
+                            className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md transition-colors ${
+                                !response || loading 
+                                ? 'text-gray-300 cursor-not-allowed' 
+                                : copied 
+                                    ? 'bg-green-100 text-green-700' 
+                                    : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                            }`}
+                        >
+                            {copied ? <Icons.Check size={14} /> : <Icons.Copy size={14} />}
+                            {copied ? '已复制' : '复制回答'}
+                        </button>
+                    </div>
+                </div>
+            );
+        };
+
+        const App = () => {
+            const [prompt, setPrompt] = useState('');
+            const [isGenerating, setIsGenerating] = useState(false);
+            const [results, setResults] = useState({
+                'model-a': { loading: false, response: '' },
+                'model-b': { loading: false, response: '' },
+                'model-c': { loading: false, response: '' },
+            });
+            const textareaRef = useRef(null);
+
+            useEffect(() => {
+                if (textareaRef.current) {
+                    textareaRef.current.style.height = 'auto';
+                    textareaRef.current.style.height = textareaRef.current.scrollHeight + 'px';
+                }
+            }, [prompt]);
+
+            const handleGenerate = async () => {
+                if (!prompt.trim()) return;
+                setIsGenerating(true);
+                setResults(prev => ({
+                    'model-a': { loading: true, response: '' },
+                    'model-b': { loading: true, response: '' },
+                    'model-c': { loading: true, response: '' },
+                }));
+
+                ['model-a', 'model-b', 'model-c'].forEach(id => {
+                    mockAIResponse(id, prompt).then(response => {
+                        setResults(prev => ({ ...prev, [id]: { loading: false, response } }));
+                    });
+                });
+                setTimeout(() => setIsGenerating(false), 500); 
+            };
+
+            const handleClear = () => {
+                setPrompt('');
+                setResults({
+                    'model-a': { loading: false, response: '' },
+                    'model-b': { loading: false, response: '' },
+                    'model-c': { loading: false, response: '' },
+                });
+                if (textareaRef.current) textareaRef.current.focus();
+            };
+
+            const copyToClipboard = (text) => {
+                if (!text) return;
+                const textArea = document.createElement("textarea");
+                textArea.value = text;
+                document.body.appendChild(textArea);
+                textArea.select();
+                try { document.execCommand('copy'); } catch (err) { console.error(err); }
+                document.body.removeChild(textArea);
+            };
+
+            return (
+                <div className="min-h-screen font-sans text-gray-900 flex flex-col">
+                    <header className="bg-white border-b border-gray-200 sticky top-0 z-10 shadow-sm">
+                        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                                <div className="bg-indigo-600 p-2 rounded-lg">
+                                    <Icons.Sparkles className="text-white" size={20} />
+                                </div>
+                                <h1 className="text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-indigo-600 to-purple-600">
+                                    AI 模型竞技场
+                                </h1>
+                            </div>
+                            <div className="flex items-center gap-4">
+                                <div className="px-3 py-1 bg-yellow-100 text-yellow-800 text-xs font-semibold rounded-full">
+                                    独立运行版
+                                </div>
+                            </div>
+                        </div>
+                    </header>
+
+                    <main className="flex-1 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full flex flex-col gap-8">
+                        <section className="bg-white rounded-2xl shadow-lg p-1">
+                            <div className="relative">
+                                <textarea
+                                    ref={textareaRef}
+                                    value={prompt}
+                                    onChange={(e) => setPrompt(e.target.value)}
+                                    placeholder="在这里输入问题... (例如：如何用简单的语言解释量子纠缠？)"
+                                    className="w-full min-h-[120px] max-h-[300px] p-4 pr-32 text-lg border-0 rounded-xl focus:ring-0 resize-none placeholder-gray-400 bg-transparent outline-none"
+                                    style={{ overflow: 'hidden' }}
+                                />
+                                <div className="absolute bottom-3 right-3 flex gap-2">
+                                    <button onClick={handleClear} className="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg transition-all">
+                                        <Icons.RotateCcw size={20} />
+                                    </button>
+                                    <button onClick={handleGenerate} disabled={!prompt.trim() || isGenerating} className={`flex items-center gap-2 px-6 py-2 rounded-lg font-medium text-white transition-all shadow-md ${!prompt.trim() || isGenerating ? 'bg-gray-300 cursor-not-allowed shadow-none' : 'bg-indigo-600 hover:bg-indigo-700 hover:shadow-lg active:scale-95'}`}>
+                                        <Icons.Send size={18} />
+                                        {isGenerating ? '发送中...' : '提问'}
+                                    </button>
+                                </div>
+                            </div>
+                        </section>
+
+                        <section className="grid grid-cols-1 md:grid-cols-3 gap-6 flex-1 min-h-[400px]">
+                            <ModelCard id="model-a" name="极速精简模型" icon={Icons.Zap} color="border-blue-500" loading={results['model-a'].loading} response={results['model-a'].response} onCopy={copyToClipboard} />
+                            <ModelCard id="model-b" name="深度解析模型" icon={Icons.BookOpen} color="border-purple-500" loading={results['model-b'].loading} response={results['model-b'].response} onCopy={copyToClipboard} />
+                            <ModelCard id="model-c" name="创意灵感模型" icon={Icons.Sparkles} color="border-pink-500" loading={results['model-c'].loading} response={results['model-c'].response} onCopy={copyToClipboard} />
+                        </section>
+                    </main>
+
+                    <footer className="bg-gray-50 border-t border-gray-200 py-6 mt-8">
+                        <div className="max-w-7xl mx-auto px-4 text-center text-gray-400 text-sm">
+                            <p>这是一个离线演示版。如需接入真实 API，请编辑源代码。</p>
+                        </div>
+                    </footer>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
